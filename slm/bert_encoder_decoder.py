@@ -22,6 +22,15 @@ class BertEncoderDecoderSLM:
         decoded = self._decode(target_emb, encoded)
         return self.output_projection(decoded)
 
+    def generate(self, prompt_ids: List[int], max_new_tokens: int = 8):
+        generated = list(prompt_ids)
+        for _ in range(max_new_tokens):
+            context = generated[-self.vocab_size:] if self.vocab_size else generated
+            logits = self(context[:-1], context[1:]) if len(context) > 1 else self([], generated)
+            next_token = self._argmax(logits[-1])
+            generated.append(next_token)
+        return generated
+
     def _encode(self, embeddings):
         state = embeddings
         for layer in self.encoder_layers:
@@ -33,6 +42,9 @@ class BertEncoderDecoderSLM:
         for layer in self.decoder_layers:
             state = layer(state, memory=memory)
         return state
+
+    def _argmax(self, logits):
+        return max(range(len(logits)), key=lambda i: logits[i])
 
 
 class Embedding:
